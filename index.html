@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API and scraper demo</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #182230;
+      --muted: #5b6778;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --border: #e2e8f0;
+      --error-bg: #fef2f2;
+      --error-text: #b91c1c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.75rem;
+      box-shadow: 0 10px 25px rgba(24, 34, 48, 0.06);
+    }
+
+    h1 {
+      margin: 0 0 1.25rem;
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    button {
+      width: 100%;
+      padding: 0.875rem 1.25rem;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #ffffff;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    button:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    .status {
+      margin-top: 1.25rem;
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    .status.error {
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      background: var(--error-bg);
+      color: var(--error-text);
+    }
+
+    .results {
+      margin-top: 1.25rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .metric {
+      padding: 1rem;
+      background: var(--bg);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .metric-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-value {
+      margin-top: 0.25rem;
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .attribution {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .attribution a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .attribution a:hover {
+      text-decoration: underline;
+    }
+
+    .section-divider {
+      margin: 1.5rem 0;
+      border: none;
+      border-top: 1px solid var(--border);
+    }
+
+    .books-count {
+      margin: 1rem 0 0.75rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .books-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .books-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+      padding: 0.65rem 0.85rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+
+    .book-title {
+      font-weight: 500;
+    }
+
+    .book-price {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>API and scraper demo</h1>
+    <button id="get-weather" type="button">Get weather</button>
+    <div id="output" aria-live="polite"></div>
+
+    <hr class="section-divider" />
+
+    <button id="get-books" type="button">Get books</button>
+    <div id="books-output" aria-live="polite"></div>
+
+    <p class="attribution">
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>
+    </p>
+  </main>
+
+  <script>
+    const API_URL =
+      "https://api.open-meteo.com/v1/forecast?latitude=28.37&longitude=75.60&current=temperature_2m,wind_speed_10m";
+
+    const button = document.getElementById("get-weather");
+    const output = document.getElementById("output");
+
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      output.innerHTML = '<p class="status">Loading...</p>';
+
+      try {
+        const response = await fetch(API_URL);
+        if (!response.ok) {
+          throw new Error("Request failed");
+        }
+
+        const data = await response.json();
+        const temp = data?.current?.temperature_2m;
+        const wind = data?.current?.wind_speed_10m;
+        const tempUnit = data?.current_units?.temperature_2m ?? "°C";
+        const windUnit = data?.current_units?.wind_speed_10m ?? "km/h";
+
+        if (temp === undefined || wind === undefined) {
+          throw new Error("Incomplete data");
+        }
+
+        output.innerHTML = `
+          <div class="results">
+            <div class="metric">
+              <div class="metric-label">Temperature</div>
+              <div class="metric-value">${temp} ${tempUnit}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Wind speed</div>
+              <div class="metric-value">${wind} ${windUnit}</div>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        output.innerHTML = '<p class="status error">Could not load weather data. Please try again.</p>';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    const booksButton = document.getElementById("get-books");
+    const booksOutput = document.getElementById("books-output");
+
+    booksButton.addEventListener("click", async () => {
+      booksButton.disabled = true;
+      booksOutput.innerHTML = '<p class="status">Loading...</p>';
+
+      try {
+        const response = await fetch("/api/books");
+        if (!response.ok) {
+          throw new Error("Request failed");
+        }
+
+        const books = await response.json();
+        if (!Array.isArray(books)) {
+          throw new Error("Invalid data");
+        }
+
+        const count = document.createElement("p");
+        count.className = "books-count";
+        count.textContent = `${books.length} ${books.length === 1 ? "book" : "books"} found`;
+
+        const list = document.createElement("ul");
+        list.className = "books-list";
+
+        for (const book of books) {
+          const item = document.createElement("li");
+
+          const title = document.createElement("span");
+          title.className = "book-title";
+          title.textContent = book.title ?? "";
+
+          const price = document.createElement("span");
+          price.className = "book-price";
+          price.textContent = book.price ?? "";
+
+          item.append(title, price);
+          list.append(item);
+        }
+
+        booksOutput.replaceChildren(count, list);
+      } catch (err) {
+        booksOutput.innerHTML = '<p class="status error">Could not load books. Please try again.</p>';
+      } finally {
+        booksButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
